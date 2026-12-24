@@ -17,3 +17,6 @@ in the results list and on the restaurant's panel.
 
 ## Test
 `node --test`
+
+## License
+[MIT](LICENSE)
