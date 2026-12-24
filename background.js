@@ -1,8 +1,9 @@
-import { bestMatch, boxUrl, hasLatin, inJapan, isFood, parseSearch, searchWord, tier } from './match.js';
+import { SURE, bestMatch, boxUrl, findMichelin, hasLatin, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
+import guide, { asOf } from './michelin-data.js';
 
 const GAP_MS = 300;                   // between the starts of Tabelog requests
 const CACHE_MS = 7 * 24 * 3600e3;
-const MATCHING = 1;                   // raise when matching changes, so saved answers are looked up again
+const SAVED = 3;                      // raise when matching or the saved fields change, so everything is looked up again
 const PAUSE_MS = 10 * 60e3;           // back off after a bot check or rate limit
 
 class Blocked extends Error {}
@@ -16,7 +17,7 @@ async function fetchPage(url) {
   await new Promise(r => setTimeout(r, start - Date.now()));
   const { pausedUntil = 0 } = await chrome.storage.local.get('pausedUntil');
   if (Date.now() < pausedUntil) throw new Blocked();
-  const res = await fetch(url);
+  const res = await fetch(url, { credentials: 'omit' }); // no cookies, so lookups aren't tied to a Tabelog account
   if (res.status === 403 || res.status === 429) {
     await chrome.storage.local.set({ pausedUntil: Date.now() + PAUSE_MS });
     throw new Blocked();
@@ -25,32 +26,38 @@ async function fetchPage(url) {
   return res.text();
 }
 
+async function match(name, text, results) {
+  const best = bestMatch(name, text, results);
+  return !best || best.similarity >= SURE || sameStreet(text, parseAddress(await fetchPage(best.url))) ? best : null;
+}
+
 // Ask Tabelog what is at this spot, then pick the matching name. The two sites' coordinates nearly always agree to 15 m.
 async function find(name, lat, lng, text) {
   const latin = hasLatin(name);
   const here = [];
-  let match = null;
+  let found = null;
   if (latin) {
     for (let page = 1; page <= 3; page++) { // 20 per page; only packed nightlife blocks need more than one
       const results = parseSearch(await fetchPage(boxUrl(lat, lng, 15, { page })));
       here.push(...results);
       if (results.length < 20) break;
     }
-    match = bestMatch(name, text, here);
+    found = await match(name, text, here);
   }
-  if (!match) {
+  if (!found) {
     // Look wider, but only at names containing the word. Tabelog's English pages don't show Japanese names, so for
     // those its own search has to vouch for the name, and only a single result is trusted.
     const near = parseSearch(await fetchPage(boxUrl(lat, lng, 60, { word: searchWord(name, text, here) })));
-    match = latin ? bestMatch(name, text, near) : near.length === 1 ? near[0] : null;
+    found = latin ? await match(name, text, near) : near.length === 1 ? near[0] : null;
   }
-  return match ? { status: 'found', url: match.url, name: match.name, score: match.score, reviews: match.reviews } : { status: 'none' };
+  if (!found) return { status: 'none' };
+  const { url, name: title, score, reviews, bookable, awards } = found;
+  return { status: 'found', url, name: title, score, reviews, bookable, awards };
 }
 
 const cacheKey = (name, lat, lng) => `place:${name}|${lat}|${lng}`;
 
 async function lookup({ names, lat, lng, text, savedOnly }) {
-  text = text.split(/["“「]/)[0]; // quoted reviews may mention the name
   let result = { status: 'none' };
   for (const name of names) {
     const key = cacheKey(name, lat, lng);
@@ -66,21 +73,31 @@ async function lookup({ names, lat, lng, text, savedOnly }) {
     : { ...result, url: boxUrl(lat, lng, 60) }; // everything Tabelog has around there
 }
 
-async function answer(msg, reply) {
+// Comes from the bundled list, so it's never saved and a new list applies right away.
+function michelin({ names, lat, lng, text }) {
+  const found = findMichelin(names, lat, lng, text, guide);
+  return found && { name: found.name, url: found.url, award: found.award, green: found.green, asOf };
+}
+
+async function answer(msg, inGuide, reply) {
   try {
-    reply(await lookup(msg));
+    const result = await lookup(msg);
+    reply({ ...result, michelin: inGuide ?? (result.name ? michelin({ ...msg, names: [result.name] }) : null) });
   } catch (e) {
     if (!(e instanceof Blocked)) console.warn('Tabelog lookup failed', msg.names, e);
-    reply({ status: e instanceof Blocked ? 'blocked' : 'error' });
+    reply({ status: e instanceof Blocked ? 'blocked' : 'error', michelin: inGuide });
   }
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (!inJapan(msg.lat, msg.lng) || !isFood(msg.text)) {
+  const food = isFood(msg.text);
+  msg.text = msg.text.split(/["“「]/)[0]; // quoted reviews may mention the name
+  const inGuide = michelin(msg);
+  if (!inJapan(msg.lat, msg.lng) || !(food || inGuide)) { // the guide includes a few inns
     reply({ status: 'skip' });
     return;
   }
-  answer(msg, reply);
+  answer(msg, inGuide, reply);
   return true;
 });
 
@@ -91,10 +108,10 @@ async function prune() {
 }
 chrome.runtime.onStartup.addListener(prune);
 
-// Also runs when the extension is reloaded. Saved answers stay unless matching has changed.
+// Also runs when the extension is reloaded. Saved answers stay unless SAVED has changed.
 chrome.runtime.onInstalled.addListener(async () => {
   const all = await chrome.storage.local.get(null);
-  if (all.matching === MATCHING) return;
+  if (all.matching === SAVED) return;
   await chrome.storage.local.remove(Object.keys(all).filter(k => k.startsWith('place:')));
-  await chrome.storage.local.set({ matching: MATCHING });
+  await chrome.storage.local.set({ matching: SAVED });
 });

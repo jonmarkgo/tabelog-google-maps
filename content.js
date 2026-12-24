@@ -18,19 +18,66 @@ function ratingRow(root) {
   return el === root ? null : el;
 }
 
-function badge(key, name, r) {
+function link(href) {
   const a = document.createElement('a');
-  a.className = 'tblg-badge';
-  a.dataset.key = key;
+  a.href = href;
   a.target = '_blank';
   a.rel = 'noopener';
-  a.href = r.url ?? 'https://tabelog.com/en/rstLst/?sw=' + encodeURIComponent(name); // no url while pending or paused
   a.addEventListener('click', e => e.stopPropagation()); // don't also open the Maps place
+  return a;
+}
+
+function calendarIcon() {
+  const icon = document.createElement('span');
+  icon.className = 'tblg-book';
+  icon.title = icon.ariaLabel = 'You can book online on its English Tabelog page';
+  icon.role = 'img';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M2 3.5h12v11H2zM2 6.5h12M5 1.5v3M11 1.5v3M5 10.5l2 2 4-4');
+  svg.append(path);
+  icon.append(svg);
+  return icon;
+}
+
+const MICHELIN = {
+  '3 Stars': ['★★★', 'three stars'],
+  '2 Stars': ['★★', 'two stars'],
+  '1 Star': ['★', 'one star'],
+  'Bib Gourmand': ['Bib Gourmand', 'Bib Gourmand, good food at a moderate price'],
+  'Selected Restaurants': ['Selected', 'Selected, recommended without a star'],
+};
+
+function michelinLink({ name, url, award, green, asOf }) {
+  const [label, meaning] = MICHELIN[award];
+  const a = link(url);
+  a.className = label.startsWith('★') ? 'tblg-michelin tblg-star' : 'tblg-michelin';
+  a.textContent = `Michelin ${label}`;
+  a.title = `${name} in the Michelin Guide: ${meaning}${green ? ', plus a Green Star for sustainability' : ''}. As of ${asOf}.`;
+  a.ariaLabel = a.title;
+  return a;
+}
+
+function badge(key, name, r) {
+  const box = document.createElement('div');
+  box.className = 'tblg-badge';
+  box.dataset.key = key;
+  const a = link(r.url ?? 'https://tabelog.com/en/rstLst/?sw=' + encodeURIComponent(name)); // no url while pending or paused
+  box.append(a);
+  if (r.michelin) box.append(michelinLink(r.michelin));
   if (r.status === 'found') {
     const score = document.createElement('b');
     score.textContent = r.score?.toFixed(2) ?? 'no score yet';
     if (r.tier) score.className = `tblg-tier${r.tier}`;
-    a.append('Tabelog ', score, r.reviews ? ` (${r.reviews.toLocaleString()})` : '', ' ↗');
+    a.append('Tabelog ', score, r.reviews ? ` (${r.reviews.toLocaleString()})` : '', ...(r.bookable ? [' ', calendarIcon()] : []), ' ↗');
+    for (const { label, title } of r.awards ?? []) {
+      const award = document.createElement('span');
+      award.className = 'tblg-award';
+      award.textContent = label;
+      award.title = title;
+      a.append(' ', award);
+    }
     a.title = `${r.name} on Tabelog. ` + ['3.5 and up is very good there.', 'High score, but under 100 reviews.',
       'High score from 100+ reviews.', 'High score from 1,000+ reviews.'][r.tier];
   } else if (r.status === 'pending' || r.status === 'new') {
@@ -42,7 +89,7 @@ function badge(key, name, r) {
       blocked: 'Tabelog is limiting lookups. Open it to check, and scores will retry in about 10 minutes.',
     }[r.status] ?? 'Lookup failed';
   }
-  return a;
+  return box;
 }
 
 function render(root, key, name) {
@@ -61,7 +108,7 @@ const MAX_ACTIVE = 3;
 let active = 0;
 
 async function lookup(key, msg) {
-  results.set(key, { status: 'pending' });
+  results.set(key, { ...results.get(key), status: 'pending' }); // keeps the Michelin award in place
   if (!msg.savedOnly) active++;
   let r;
   try {

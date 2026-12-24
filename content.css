@@ -1,15 +1,33 @@
 .tblg-badge {
   position: relative;
   z-index: 1; /* above the link that covers each result card */
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
   width: fit-content;
   font: 400 14px/20px Roboto, Arial, sans-serif;
-  color: #5e5e5e;
-  text-decoration: none;
   pointer-events: auto;
 }
-.tblg-badge:hover, .tblg-badge:focus-visible { text-decoration: underline; }
+.tblg-badge a { color: #5e5e5e; text-decoration: none; }
+.tblg-badge a:hover, .tblg-badge a:focus-visible { text-decoration: underline; }
 .tblg-badge b { font-weight: 500; color: #1f1f1f; }
+
+.tblg-book svg { width: 15px; height: 15px; vertical-align: -2px; fill: none; stroke: #00796b; stroke-width: 1.5; }
+
+.tblg-award, .tblg-badge .tblg-michelin {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid #b8860b;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #7a5200;
+  white-space: nowrap;
+}
+
+.tblg-badge .tblg-michelin { border-color: #1f1f1f; color: #1f1f1f; }
+.tblg-badge .tblg-star { background: #1f1f1f; color: #fff; }
 
 /* 3.5+: outline under 100 reviews, solid from 100, solid with a tinted card from 1,000. */
 .tblg-badge b[class] { padding: 0 5px; border-radius: 4px; }

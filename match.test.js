@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestMatch, boxUrl, inJapan, isFood, parseSearch, searchWord, tier } from './match.js';
+import { bestMatch, boxUrl, findMichelin, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
 
 const card = (id, name, score, area) => `
 <div class="list-rst js-bookmark" data-detail-url="https://tabelog.com/en/tokyo/A1303/A130302/${id}/" data-rst-id="${id}">
@@ -47,9 +47,33 @@ test('parseSearch reads cards, decodes entities, rejects other hosts', () => {
   const html = card(1, 'Joe&#39;s &amp; Co', '3.46', 'Ebisu Sta. 213m / Ramen') +
     card(2, 'Evil', '5.00', 'x').replace('https://tabelog.com/', 'https://evil.example/');
   assert.deepEqual(parseSearch(html), [{
-    url: 'https://tabelog.com/en/tokyo/A1303/A130302/1/', name: "Joe's & Co", area: 'Ebisu Sta. 213m / Ramen', score: 3.46, reviews: 1291 }]);
+    url: 'https://tabelog.com/en/tokyo/A1303/A130302/1/', name: "Joe's & Co", area: 'Ebisu Sta. 213m / Ramen', score: 3.46, reviews: 1291, bookable: false, awards: [] }]);
   assert.equal(parseSearch(card(3, 'New place', '-', 'x'))[0].score, null);
   assert.deepEqual(parseSearch('<html></html>'), []);
+  const calendar = '<div class="js-rstlist-calendar-frame list-rst__calendar-frame"><div class="list-rst__calendar-title"><span>Online reservation</span></div></div>';
+  assert.deepEqual(parseSearch(card(4, 'A', '3', 'x') + calendar + card(5, 'B', '3', 'x')).map(r => r.bookable), [true, false]);
+});
+
+test('parseSearch reads awards, one label per kind', () => {
+  const badge = (kind, text) => `<div class="list-rst__award-badge"><span class="c-badge-${kind} c-badge-${kind}--square"><i>${text}</i></span></div>`;
+  const html = card(1, 'A', '4.1', 'x') + badge('award', 'The Tabelog Award 2026 Bronze winner') +
+    badge('hyakumeiten', 'Selected for Tabelog Sushi TOKYO &quot;Tabelog 100&quot; 2025') +
+    badge('hyakumeiten', 'Selected for Tabelog Grill TOKYO &quot;Tabelog 100&quot; 2026') + card(2, 'B', '3.1', 'x');
+  const [a, b] = parseSearch(html);
+  assert.deepEqual(a.awards, [
+    { label: 'Bronze Award', title: 'The Tabelog Award 2026 Bronze winner' },
+    { label: 'Tabelog 100', title: 'Selected for Tabelog Sushi TOKYO "Tabelog 100" 2025\nSelected for Tabelog Grill TOKYO "Tabelog 100" 2026' }]);
+  assert.deepEqual(b.awards, []);
+});
+
+test('sameStreet: Tabelog\'s street number has to be on the Google card', () => {
+  assert.ok(sameStreet('Izakaya restaurant · Kokubuncho, 2 Chome−1−3 エーラクフレンディアビル 1階', '宮城県仙台市青葉区国分町2-1-3 エーラクフレンディアビル 1F'));
+  assert.ok(sameStreet('Kawaramachi, 1-chome−４−8', '香川県高松市瓦町1-4-8'));
+  assert.ok(sameStreet('1 Chome Minami 3 Johigashi', '北海道札幌市中央区南3条東1 二条市場内'));
+  assert.ok(!sameStreet('Izakaya restaurant · 404‐1 Fukumotocho', '京都府京都市下京区福本町404-10'));
+  assert.ok(!sameStreet('4.2 (1,048)\nBistro · 2 Chome-8-7 Nagono\nClosed · Opens 4:30 PM', '愛知県名古屋市西区那古野2-4-8'));
+  assert.ok(!sameStreet('Bistro', '愛知県名古屋市西区那古野2-4-8')); // nothing to confirm it with
+  assert.ok(!sameStreet('Bistro · 2 Chome-8-7 Nagono', ''));
 });
 
 // Neighbors as Tabelog really lists them at each spot.
@@ -76,6 +100,23 @@ test('bestMatch: words about the area, the cuisine or the whole building are not
   const building = at('Ebisucho Sta. 200m / Okonomiyaki', 'Okonomimura Momotaro', 'Okonomi Mura Atom', 'Okonomi Mura Takenoko', 'Teppei');
   assert.equal(pick('Okonomiyaki Ron (3rd Floor Of Okonomimura)', 'Okonomiyaki restaurant', building), null);
   assert.equal(pick('AFURI Ebisu', 'Ramen', []), null);
+});
+
+test('findMichelin: near, and the same name or street number', () => {
+  const guide = (name, area, lat, lng, award) => ({ name, area, lat, lng, award, url: `https://guide.michelin.com/en/tokyo-region/tokyo/restaurant/${name}` });
+  const all = [
+    guide('Métis Roppongi', 'French / 1F, 5-18-22 Roppongi, Minato-ku, Tokyo, 106-0032', 35.66, 139.7364, '1 Star'),
+    guide('LE UN', 'French / 4 Nishijodocho, Nara, 630-8344', 34.6779, 135.8301, 'Selected Restaurants'),
+    guide('Gion Owatari', 'Japanese / 570-265 Gionmachi Minamigawa, Higashiyama-ku, Kyoto, 605-0074', 35.0021, 135.7751, '1 Star'),
+    guide('Nikutoieba Matsuda', 'Beef / 5-2-40 Naizencho, Kashihara, Nara, 634-0804', 34.5096, 135.7927, 'Bib Gourmand')];
+  const find = (names, lat, lng, text) => findMichelin(names, lat, lng, text, all)?.name ?? null;
+  assert.equal(find(['Métis六本木'], 35.66001, 139.73642, 'French restaurant · Roppongi, 5 Chome−18−22 FORCEビル １F'), 'Métis Roppongi');
+  assert.equal(find(['Métis六本木'], 35.665, 139.73642, 'French restaurant · Roppongi, 5 Chome−18−22'), null); // 550 m away
+  assert.equal(find(['LE UN（ルアン）風の ならまち（旧：NIPPONIA HOTEL 奈良 ならまち）'], 34.67795, 135.83015, 'Restaurant · 4 Nishijodocho'), 'LE UN');
+  assert.equal(find(['Gion Loka'], 35.0025, 135.7751, 'Japanese restaurant · 446 Kamibentencho'), null);
+  // A Japanese name can't be compared, but the name Tabelog gives for the place can.
+  assert.equal(find(['#肉といえば松田 奈良本店'], 34.5096, 135.7927, '焼肉店'), null);
+  assert.equal(find(['#肉といえば松田 奈良本店', 'Nikutoieba Matsuda Nara honten'], 34.5096, 135.7927, '焼肉店'), 'Nikutoieba Matsuda');
 });
 
 test('boxUrl', () => {

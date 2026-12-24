@@ -51,6 +51,18 @@ const decode = s => s
     named ? ENTITIES[named] ?? all : String.fromCodePoint(hex ? parseInt(hex, 16) : +dec))
   .replace(/\s+/g, ' ').trim();
 
+// One label per kind of award, with everything Tabelog says about it as the title.
+function parseAwards(card) {
+  const awards = [];
+  for (const [, kind, html] of card.matchAll(/c-badge-(award|hyakumeiten)\b[^>]*>\s*<i>([^<]+)</g)) {
+    const title = decode(html);
+    const label = kind === 'hyakumeiten' ? 'Tabelog 100' : `${title.match(/\d{4} (.+) winner/)?.[1] ?? 'Tabelog'} Award`;
+    const same = awards.find(a => a.label === label);
+    same ? same.title += `\n${title}` : awards.push({ label, title });
+  }
+  return awards;
+}
+
 // Service workers have no DOMParser, hence the regexes.
 export function parseSearch(html) {
   return html.split('data-detail-url="').slice(1).flatMap(chunk => {
@@ -59,8 +71,20 @@ export function parseSearch(html) {
     const area = chunk.match(/list-rst__area-genre[^>]*>([^<]*)</)?.[1] ?? '';
     const score = Number(chunk.match(/list-rst__rating-val[^>]*>([\d.]+)</)?.[1]) || null;
     const reviews = Number(chunk.match(/list-rst__rvw-count-num[^>]*>([\d,]+)</)?.[1].replace(/,/g, '')) || 0;
-    return url && name ? [{ url, name: decode(name), area: decode(area), score, reviews }] : [];
+    const bookable = chunk.includes('list-rst__calendar-title'); // Tabelog shows a calendar if you can book online
+    return url && name ? [{ url, name: decode(name), area: decode(area), score, reviews, bookable, awards: parseAwards(chunk) }] : [];
   });
+}
+
+// The address on a restaurant's own page. It's in Japanese even on the English pages.
+export const parseAddress = html => decode(html.match(/rstinfo-table__address[^>]*>([\s\S]*?)<\/p>/)?.[1].replace(/<[^>]+>/g, '') ?? '');
+
+// Whether Google's card has every number of Tabelog's street number: "2 Chome-1-3" = "国分町2-1-3". Anything after the
+// first space is the building. Phone numbers are no use here: the two sites often list different ones for the same place.
+export function sameStreet(text, address) {
+  const numbers = s => s.normalize('NFKC').match(/\d+(?:[.,:]\d+)*/g) ?? []; // keeps 4.2, 1,048 and 4:30 whole
+  const google = numbers(text), tabelog = numbers(address.split(/\s/)[0]);
+  return tabelog.length > 0 && tabelog.every(n => google.includes(n));
 }
 
 // Lowercase latin words, with long-vowel spellings folded together (Ōmura = Oomura = Ohmura),
@@ -104,6 +128,7 @@ function telling(name, text, results) {
 }
 
 const MIN_SIMILARITY = 0.4;
+export const SURE = 0.6;             // below this similarity, the street number has to agree too
 
 // The result whose name fits best, or null.
 export function bestMatch(name, text, results) {
@@ -120,6 +145,17 @@ export function bestMatch(name, text, results) {
     return { ...r, similarity: (whole + part) / 2 };
   }).sort((p, q) => q.similarity - p.similarity);
   return best?.similarity >= MIN_SIMILARITY ? best : null;
+}
+
+// The Michelin Guide entry for a place, or null. `guide` is the list in michelin-data.js.
+export function findMichelin(names, lat, lng, text, guide) {
+  const near = guide.filter(r => Math.abs(r.lat - lat) < 0.001 && Math.abs(r.lng - lng) < 0.001); // about 100 m
+  for (const name of names) {
+    const best = bestMatch(name, text, near);
+    const street = best?.area.split(' / ')[1].match(/\d+(-\d+)+|\d+(?= [A-Z])/)?.[0] ?? ''; // skips floors: "6F, 8-3-1 Ginza"
+    if (best && (best.similarity >= SURE || sameStreet(text, street))) return best;
+  }
+  return null;
 }
 
 // Tabelog matches search words literally, so search for the single most telling one.
