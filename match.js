@@ -1,0 +1,131 @@
+// Pure matching and parsing. No chrome.* APIs, so `node --test` can run it.
+
+// Everything Tabelog lists within `meters` of a point (a square), optionally only names containing `word`.
+export function boxUrl(lat, lng, meters, { word, page = 1 } = {}) {
+  const dLat = meters / 111195, dLng = dLat / Math.cos(lat * Math.PI / 180);
+  const q = new URLSearchParams({
+    minLat: (lat - dLat).toFixed(6), maxLat: (lat + dLat).toFixed(6),
+    minLon: (lng - dLng).toFixed(6), maxLon: (lng + dLng).toFixed(6),
+    ...(word && { sw: word }),
+  });
+  return `https://tabelog.com/en/rstLst/${page > 1 ? page + '/' : ''}?${q}`;
+}
+
+// 0 = not highlighted. From 3.5 up, more reviews make the highlight stronger.
+export function tier(score, reviews) {
+  if (!(score >= 3.5)) return 0;
+  return reviews >= 1000 ? 3 : reviews >= 100 ? 2 : 1;
+}
+
+// ponytail: rough box with Korea, Taiwan and Vladivostok cut out; border islands may misclassify.
+export function inJapan(lat, lng) {
+  if (!(lat > 24 && lat < 45.6 && lng > 122.9 && lng < 146)) return false;
+  return !(lat > 33 && lng < 128.3) && !(lat > 34.8 && lng < 130.9) && !(lat > 37.9 && lng < 138);
+}
+
+// ponytail: word list for English and Japanese Maps. Add words if a restaurant gets no badge.
+const FOOD = new RegExp(
+  '[¥￥][\\d,]+\\s*(\\+|[–〜～~-]\\s*[¥￥]?[\\d,]+)|' + // price range or "¥10,000+"; hotels show a single price
+  'dine-in|takeout|takeaway|reserve a table|イートイン|テイクアウト|席を予約|' +
+  // List cards shorten "Japanese restaurant" to "Japanese", so accept a cuisine as the whole category.
+  '^\\s*(japanese|chinese|korean|french|italian|indian|thai|vietnamese|spanish|mexican|american|asian|asian fusion|western|' +
+  'european|mediterranean|turkish|nepalese|taiwanese|crab|fugu|oden|gyudon|teishoku|syokudo|vegetarian|vegan|halal|sandwich|chicken|beef bowl)\\s*(·|$)|' +
+  '\\b(restaurant|ramen|sushi|soba|udon|izakaya|yakitori|yakiniku|tempura|tonkatsu|okonomiyaki|takoyaki|teppanyaki|' +
+  'unagi|kaiseki|shabu|sukiyaki|curry|noodles?|dumplings?|gyoza|steak|grill|barbecue|bbq|seafood|burgers?|hamburgers?|pizza|' +
+  'cafe|café|coffee|tea house|bakery|patisserie|pastry|dessert|confectionery|ice cream|bar|pub|bistro|brasserie|diner|eatery|' +
+  'brunch|breakfast|food court|fast food|gastropub|creperie|deli)\\b|' +
+  '料理|食堂|レストラン|居酒屋|ラーメン|寿司|鮨|そば|うどん|焼肉|焼き鳥|天ぷら|とんかつ|うなぎ|カレー|カフェ|喫茶|コーヒー|ベーカリー|パン屋|菓子|バー|酒場|ビストロ|食事', 'im');
+
+// A whole line saying what the place is. Hotel cards also list "Breakfast" or "Restaurant" as amenities.
+const LODGING = /^\s*(\d[- ]star hotel|(capsule |love )?hotel|hostel|ryokan|inn|guest ?house|\d\s*つ星ホテル|ホテル|旅館)\s*(·.*)?$/im;
+
+// Reviews quoted on a card may mention food, so only the text before the first quote counts.
+export function isFood(text) {
+  const own = text.split(/["“「]/)[0];
+  return FOOD.test(own) && !LODGING.test(own);
+}
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = s => s
+  .replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, named) =>
+    named ? ENTITIES[named] ?? all : String.fromCodePoint(hex ? parseInt(hex, 16) : +dec))
+  .replace(/\s+/g, ' ').trim();
+
+// Service workers have no DOMParser, hence the regexes.
+export function parseSearch(html) {
+  return html.split('data-detail-url="').slice(1).flatMap(chunk => {
+    const url = chunk.match(/^https:\/\/tabelog\.com\/en\/[\w/]+\/\d+\/(?=")/)?.[0];
+    const name = chunk.match(/list-rst__rst-name-target[^>]*>([^<]+)</)?.[1];
+    const area = chunk.match(/list-rst__area-genre[^>]*>([^<]*)</)?.[1] ?? '';
+    const score = Number(chunk.match(/list-rst__rating-val[^>]*>([\d.]+)</)?.[1]) || null;
+    const reviews = Number(chunk.match(/list-rst__rvw-count-num[^>]*>([\d,]+)</)?.[1].replace(/,/g, '')) || 0;
+    return url && name ? [{ url, name: decode(name), area: decode(area), score, reviews }] : [];
+  });
+}
+
+// Lowercase latin words, with long-vowel spellings folded together (Ōmura = Oomura = Ohmura),
+// and L with R, which Japanese doesn't tell apart (Honolu = Honoru).
+const words = s => (s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  .map(w => w.replace(/ou|oo|oh(?![aeiou])/g, 'o').replace(/uu/g, 'u').replace(/l/g, 'r'));
+
+export const hasLatin = s => /[a-z]{2}/i.test(s.normalize('NFKD'));
+
+function editDistance(a, b) {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
+}
+// Equal, or one typo per 7 letters.
+const alike = (a, b) => a === b || editDistance(a, b) * 7 <= Math.max(a.length, b.length);
+
+// Which words of each name appear in the other. One word may equal several, so spacing doesn't matter (Shin Shin = ShinShin).
+function sharedWords(a, b) {
+  const inA = new Set(), inB = new Set();
+  const runs = ws => ws.flatMap((_, i) => ws.slice(i).map((_, n) => ({ from: i, to: i + n, text: ws.slice(i, i + n + 1).join('') })));
+  const runsB = runs(b);
+  for (const p of runs(a)) for (const q of runsB) {
+    if ((p.from !== p.to && q.from !== q.to) || !alike(p.text, q.text)) continue;
+    for (let i = p.from; i <= p.to; i++) inA.add(i);
+    for (let i = q.from; i <= q.to; i++) inB.add(i);
+  }
+  return [inA, inB];
+}
+
+// How much a word tells you about which place this is. Nothing here lists particular words: a word counts by its length,
+// a tenth of that if Google's card or Tabelog's area and genre lines also say it, and less the more neighbors share it.
+function telling(name, text, results) {
+  const describing = new Set(words([text.replaceAll(name, ''), ...results.map(r => `${r.area} ${r.url.split('/')[4]}`)].join(' ')));
+  const neighbors = results.map(r => words(r.name).join(''));
+  return w => w.length * (describing.has(w) ? 0.1 : 1) / Math.max(1, neighbors.filter(n => n.includes(w)).length);
+}
+
+const MIN_SIMILARITY = 0.4;
+
+// The result whose name fits best, or null.
+export function bestMatch(name, text, results) {
+  const weight = telling(name, text, results);
+  const total = (ws, only) => ws.reduce((sum, w, i) => sum + (!only || only.has(i) ? weight(w) : 0), 0);
+  const a = words(name);
+  const [best] = results.map(r => {
+    const b = words(r.name);
+    const [inA, inB] = sharedWords(a, b);
+    // Half: how much of both names agrees. Half: how much of the fuller-matching one does, since either site may add
+    // words ("Hakata Ramen ShinShin Tenjin honten"). The +1 keeps a lone describing word ("Ramen") from being enough.
+    const whole = (total(a, inA) + total(b, inB)) / (total(a) + total(b)) || 0;
+    const part = Math.max(total(a, inA) / (total(a) + 1), total(b, inB) / (total(b) + 1));
+    return { ...r, similarity: (whole + part) / 2 };
+  }).sort((p, q) => q.similarity - p.similarity);
+  return best?.similarity >= MIN_SIMILARITY ? best : null;
+}
+
+// Tabelog matches search words literally, so search for the single most telling one.
+export function searchWord(name, text, neighbors) {
+  if (!hasLatin(name)) return name;
+  const weight = telling(name, text, neighbors);
+  const value = w => words(w).reduce((sum, x) => sum + weight(x), 0);
+  return name.split(/[^\p{L}\p{N}\p{M}]+/u).sort((p, q) => value(q) - value(p))[0]; // as spelled, not folded
+}

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Tabelog on Google Maps",
+  "version": "0.5.0",
+  "description": "Shows the Tabelog score and English link next to Google ratings for restaurants in Japan.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://tabelog.com/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [{
+    "matches": ["https://www.google.com/maps*", "https://www.google.co.jp/maps*"],
+    "js": ["content.js"],
+    "css": ["content.css"]
+  }]
+}

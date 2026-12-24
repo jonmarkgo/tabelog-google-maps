@@ -1,0 +1,20 @@
+.tblg-badge {
+  position: relative;
+  z-index: 1; /* above the link that covers each result card */
+  display: block;
+  width: fit-content;
+  font: 400 14px/20px Roboto, Arial, sans-serif;
+  color: #5e5e5e;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.tblg-badge:hover, .tblg-badge:focus-visible { text-decoration: underline; }
+.tblg-badge b { font-weight: 500; color: #1f1f1f; }
+
+/* 3.5+: outline under 100 reviews, solid from 100, solid with a tinted card from 1,000. */
+.tblg-badge b[class] { padding: 0 5px; border-radius: 4px; }
+.tblg-badge b.tblg-tier1 { box-shadow: inset 0 0 0 1px #c2410c; color: #c2410c; }
+.tblg-badge b.tblg-tier2 { background: #c2410c; color: #fff; }
+.tblg-badge b.tblg-tier3 { background: #991b1b; color: #fff; }
+[role=feed] [data-tblg-tier="2"] { box-shadow: inset 5px 0 #c2410c; }
+[role=feed] [data-tblg-tier="3"] { box-shadow: inset 5px 0 #991b1b; background: #fef2f2; }
