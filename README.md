@@ -3,6 +3,8 @@
 Shows the Tabelog score, review count and English link next to Google ratings for restaurants in Japan,
 in the results list and on the restaurant's panel.
 
+> **Unofficial.** This is a free, not-for-profit personal project. It is not affiliated with, endorsed by or sponsored by Google or Tabelog.
+
 ## Install
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and pick this folder.

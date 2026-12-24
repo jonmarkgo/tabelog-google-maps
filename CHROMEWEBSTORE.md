@@ -13,6 +13,8 @@ See Tabelog scores right next to Google ratings when you look for restaurants in
 
 Tabelog is Japan's best-known restaurant review site, and its scores often tell a different story from Google's. This extension puts the two side by side, so you can compare them without looking up each restaurant yourself.
 
+UNOFFICIAL: This is a free, not-for-profit personal project. It is not affiliated with, endorsed by or sponsored by Google or Tabelog.
+
 FEATURES
 • Tabelog score and number of reviews for restaurants in the results list and on each restaurant's page
 • One click opens the restaurant's English page on Tabelog
@@ -34,7 +36,7 @@ To find a score, the extension sends the restaurant's map coordinates, and somet
 SUPPORT
 https://github.com/jonmarkgo/tabelog-google-maps/issues
 
-This is an independent project. It is not affiliated with or endorsed by Tabelog or Google. Google Maps is a trademark of Google LLC. Use of this trademark is subject to Google Permissions.
+The Tabelog name and ratings belong to Tabelog. Google Maps is a trademark of Google LLC. Use of this trademark is subject to Google Permissions.
 ```
 
 - **Category:** Travel (or the closest offered)
