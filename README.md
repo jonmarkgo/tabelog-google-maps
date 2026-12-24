@@ -1,4 +1,4 @@
-# Tabelog on Google Maps
+# Tabelog Scores for Google Maps™
 
 Shows the Tabelog score, review count and English link next to Google ratings for restaurants in Japan,
 in the results list and on the restaurant's panel.
