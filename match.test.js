@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchPlace, findPlaceId, isSamePlace } from './google.js';
-import { bestMatch, boxUrl, findMichelin, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
+import { bestMatch, boxUrl, findMichelin, maybeMichelin, parsePlace, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
 
 const card = (id, name, score, area) => `
 <div class="list-rst js-bookmark" data-detail-url="https://tabelog.com/en/tokyo/A1303/A130302/${id}/" data-rst-id="${id}">
@@ -169,4 +169,35 @@ test('Google lookups: free search for the ID, then one billed call for the ratin
 test('Google lookups: errors carry the status and Google\'s own message', async t => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({ error: { message: 'API key not valid.' } }, { status: 400 }));
   await assert.rejects(findPlaceId({ name: 'x', lat: 1, lng: 1 }, 'bad'), { status: 400, message: 'API key not valid.' });
+});
+
+test('findMichelin: unless the names are nearly the same, the street number and floor decide', () => {
+  const entry = (name, area) => ({ name, area, url: 'https://guide.michelin.com/en/osaka-region/osaka/restaurant/x', lat: 34.7, lng: 135.5, award: '1 Star' });
+  const find = (name, text, ...guide) => findMichelin([name], 34.7, 135.5, text, guide)?.name;
+  const kashiwaya = entry('Kashiwaya Osaka Kitashinchi', 'Japanese / 5F, 1-7-4 Sonezakishinchi, Kita-ku, Osaka, 530-0002');
+  assert.equal(find('KARIN Kitashinchi', 'Bar 大阪府大阪市北区堂島1-1-13', kashiwaya), undefined);
+  const terrace = entry('Hei Fung Terrace', 'Chinese / 2F, The Peninsula Tokyo, 1-8-1 Yurakucho, Chiyoda-ku, Tokyo, 100-0006');
+  assert.equal(find('The Terrace', 'Cafe 東京都千代田区有楽町1-8-1 ザ・ペニンシュラ東京 １Ｆ', terrace), undefined); // same building, other floor
+  const amber = entry('Chugoku Hanten Kohakukyu (Amber Palace)', 'Chinese / 5F, Palace Hotel Tokyo, 1-1-1 Marunouchi, Chiyoda-ku, Tokyo, 100-0005');
+  assert.equal(find('China Hanten Kohaku Kyu', 'Chinese 東京都千代田区丸の内 1-1-1 パレスホテル東京 5F', amber), amber.name);
+  const maruyama = entry('Kenninji Gion Maruyama', 'Japanese / 566-16 Komatsucho, Higashiyama-ku, Kyoto, 605-0811');
+  assert.equal(find('Kenninji Gion Maruyama', 'Japanese 京都府京都市東山区小松町566-15', maruyama), maruyama.name); // the sites differ by one
+  const eel = entry('Unagi Tokito Azabu', 'Unagi / Freshwater Eel / 2-3-4 Azabu, Minato-ku, Tokyo, 106-0041'); // a slash in the cuisine
+  assert.equal(find('Tokito Honten', 'Unagi 東京都港区麻布2-3-4', eel), eel.name);
+});
+
+test('maybeMichelin: by name, in the same prefecture only', () => {
+  const guide = [{ name: 'Ryuzu', area: 'French / 4-2-35 Roppongi, Minato-ku, Tokyo, 106-0032', url: 'https://guide.michelin.com/en/tokyo-region/tokyo/restaurant/ryuzu' }];
+  assert.ok(maybeMichelin('Restaurant Ryuzu', 'Roppongi Sta. 100m / French', 'https://tabelog.com/en/tokyo/A1307/A130701/13122126/', guide));
+  assert.ok(!maybeMichelin('Restaurant Ryuzu', 'French', 'https://tabelog.com/en/kyoto/A2601/A260201/26000001/', guide));
+  assert.ok(!maybeMichelin('BALCON TOKYO', 'Roppongi Sta. 100m / French', 'https://tabelog.com/en/tokyo/A1307/A130701/13214530/', guide));
+});
+
+test('parsePlace: location from the page data, address from the table', () => {
+  const html = `<script type="application/ld+json">{"@type":"BreadcrumbList"}</script><script type="application/ld+json">{"@type":"Restaurant","name":"Restaurant Ryuzu",
+    "address":{"addressLocality":"東京都港区六本木"},"geo":{"latitude":35.66,"longitude":139.73},"servesCuisine":"French","telephone":"+81-3-5770-4236"}</script>
+    <p class="rstinfo-table__address"><span>東京都</span>港区六本木4-2-35</p>`;
+  assert.deepEqual(parsePlace(html, 'https://tabelog.com/en/tokyo/A1307/A130701/13122126/?x=1'), { id: '13122126', url: 'https://tabelog.com/en/tokyo/A1307/A130701/13122126/?x=1',
+    name: 'Restaurant Ryuzu', lat: 35.66, lng: 139.73, phone: '+81-3-5770-4236', area: 'French 東京都港区六本木', address: '東京都港区六本木4-2-35' });
+  assert.equal(parsePlace('<html></html>', 'https://tabelog.com/en/'), null);
 });

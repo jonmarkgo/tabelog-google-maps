@@ -6,7 +6,7 @@
 <style>
   :root { color-scheme: light dark; }
   body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
-  input { box-sizing: border-box; width: 100%; padding: .5rem; font: inherit; }
+  input:not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: .5rem; font: inherit; }
   button { margin: .75rem .5rem 0 0; padding: .4rem 1rem; font: inherit; }
   li { margin: .5rem 0; }
 </style>
@@ -24,6 +24,9 @@
 <p id="status" role="status"></p>
 <p id="used"></p>
 
+<p><label><input type="checkbox" id="auto"> Load ratings in lists as I scroll</label></p>
+<p>Off, you click each result to see its rating. On, a page of results uses up to 20 lookups, and again if you reload it. A daily limit of 32 covers about a page and a half, so set it to about 200 for this. At 200 a day you could pass the free 1,000 in a month. This extension stops at 1,000, but it only counts lookups in this browser. Google charges about 2 cents for each one after that.</p>
+
 <h2>Get a key</h2>
 <ol>
   <li>In Google Cloud, create a project and turn on <a href="https://console.cloud.google.com/apis/library/places.googleapis.com" target="_blank" rel="noopener">Places API (New)</a>. Google may ask you to set up billing.</li>
@@ -33,7 +36,7 @@
 </ol>
 
 <h2>What uses a lookup</h2>
-<p>Opening a restaurant's page on Tabelog uses one, and so does clicking "Google Maps ★" in a list. Google doesn't allow saving ratings, so opening the same page again uses another.</p>
+<p>Opening a restaurant's page on Tabelog uses one, and so does each rating shown in a list. Google doesn't allow saving ratings, so opening the same page again uses another.</p>
 <p>Your key stays in this browser and is sent only to Google, along with the restaurant's name and location. Google's <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Maps terms</a> apply.</p>
 <script type="module" src="options.js"></script>
 </body>

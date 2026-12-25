@@ -15,7 +15,7 @@
 
 .tblg-book svg { width: 15px; height: 15px; vertical-align: -2px; fill: none; stroke: #00796b; stroke-width: 1.5; }
 
-.tblg-award, .tblg-badge .tblg-michelin {
+.tblg-award, .tblg-michelin.tblg-michelin {
   display: inline-block;
   padding: 0 6px;
   border: 1px solid #b8860b;
@@ -26,8 +26,9 @@
   white-space: nowrap;
 }
 
-.tblg-badge .tblg-michelin { border-color: #1f1f1f; color: #1f1f1f; }
-.tblg-badge .tblg-star { background: #1f1f1f; color: #fff; }
+.tblg-michelin.tblg-michelin { border-color: #1f1f1f; color: #1f1f1f; text-decoration: none; }
+.tblg-star.tblg-star { background: #1f1f1f; color: #fff; }
+.gmap-badge ~ .tblg-michelin { margin-left: 8px; font-family: Roboto, Arial, sans-serif; vertical-align: middle; }
 
 /* 3.5+: outline under 100 reviews, solid from 100, solid with a tinted card from 1,000. */
 .tblg-badge b[class] { padding: 0 5px; border-radius: 4px; }

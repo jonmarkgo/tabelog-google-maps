@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Tabelog Scores for Google Maps™",
-  "version": "0.9.0",
-  "description": "Shows Tabelog scores and Michelin Guide awards on Google Maps, and Google Maps links on Tabelog, for restaurants in Japan.",
+  "version": "0.10.0",
+  "description": "Shows Tabelog scores on Google Maps, Google Maps links on Tabelog, and Michelin Guide awards on both, for restaurants in Japan.",
   "icons": { "16": "icons/icon-16.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "permissions": ["storage"],
   "host_permissions": ["https://tabelog.com/*"],
@@ -10,11 +10,11 @@
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "content_scripts": [{
     "matches": ["https://www.google.com/maps*", "https://www.google.co.jp/maps*"],
-    "js": ["content.js"],
+    "js": ["labels.js", "content.js"],
     "css": ["content.css"]
   }, {
     "matches": ["https://tabelog.com/*"],
-    "js": ["tabelog.js"],
+    "js": ["labels.js", "tabelog.js"],
     "css": ["content.css"]
   }]
 }

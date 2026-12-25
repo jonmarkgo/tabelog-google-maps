@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-> Last updated: 2026-12-24, for version 0.9.0. Copy each block into the matching dashboard field.
+> Last updated: 2026-12-25, for version 0.10.0. Copy each block into the matching dashboard field.
 > The zip and screenshots are in `dist/` (not in git).
 
 ## Store listing
@@ -22,7 +22,7 @@ FEATURES
 • Tabelog awards are shown next to the score, such as Gold, Silver, Bronze and "Tabelog 100"
 • A calendar icon shows which restaurants you can book online on Tabelog
 • Michelin stars, Bib Gourmand and Selected restaurants are marked in Tokyo, Kyoto, Osaka and Nara, with a link to the Michelin Guide
-• On Tabelog, every restaurant gets a Google Maps link
+• On Tabelog, every restaurant gets a Google Maps link, and Michelin awards are marked there too
 • Optional: see Google's rating on Tabelog too, by adding your own Google Maps Platform key
 • No sign-in, no ads, and no setup for Tabelog scores
 
@@ -57,7 +57,7 @@ The Tabelog name and ratings belong to Tabelog. The Michelin name and awards bel
 
 **Single purpose**
 ```
-Lets you compare ratings for restaurants in Japan: Tabelog scores and Michelin Guide awards on Google Maps, and Google Maps links and ratings on Tabelog.
+Lets you compare ratings for restaurants in Japan: Tabelog scores on Google Maps, Google Maps links and ratings on Tabelog, and Michelin Guide awards on both.
 ```
 
 **`storage` justification**
@@ -67,7 +67,7 @@ Saves the Tabelog results already looked up for 7 days on the user's device, so 
 
 **Host permission justification** (tabelog.com, and running on Google Maps pages)
 ```
-tabelog.com: the extension looks up each restaurant's score, review count and page link on Tabelog. On Tabelog's own pages, it reads the restaurant's name, address, phone number and coordinates, and adds a Google Maps link, plus Google's rating if the user has added their own Google key. Google Maps pages (google.com/maps and google.co.jp/maps): the extension reads the names and coordinates of the restaurants shown, and displays the Tabelog score and any Michelin Guide award under each Google rating. It runs on no other sites.
+tabelog.com: the extension looks up each restaurant's score, review count and page link on Tabelog. On Tabelog's own pages, it reads the restaurant's name, address, phone number and coordinates, and adds a Google Maps link and any Michelin Guide award, plus Google's rating if the user has added their own Google key. Google Maps pages (google.com/maps and google.co.jp/maps): the extension reads the names and coordinates of the restaurants shown, and displays the Tabelog score and any Michelin Guide award under each Google rating. It runs on no other sites.
 ```
 
 - **Remote code:** No
@@ -80,6 +80,7 @@ tabelog.com: the extension looks up each restaurant's score, review count and pa
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| 0.10.0 | 2026-12-25 | Michelin awards on Tabelog, clearer rating button in lists, option to load ratings while scrolling, stricter Michelin address check | Not uploaded |
 | 0.9.0 | 2026-12-24 | Google Maps links on Tabelog, and Google ratings with the user's own key; options page; no new permissions | Not uploaded |
 | 0.8.0 | 2026-12-24 | Calendar icon for restaurants with online booking on Tabelog | Not uploaded |
 | 0.7.0 | 2026-12-24 | Michelin Guide awards from a bundled list; no new permissions | Not uploaded |

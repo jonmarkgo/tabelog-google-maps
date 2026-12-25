@@ -18,15 +18,6 @@ function ratingRow(root) {
   return el === root ? null : el;
 }
 
-function link(href) {
-  const a = document.createElement('a');
-  a.href = href;
-  a.target = '_blank';
-  a.rel = 'noopener';
-  a.addEventListener('click', e => e.stopPropagation()); // don't also open the Maps place
-  return a;
-}
-
 function calendarIcon() {
   const icon = document.createElement('span');
   icon.className = 'tblg-book';
@@ -39,24 +30,6 @@ function calendarIcon() {
   svg.append(path);
   icon.append(svg);
   return icon;
-}
-
-const MICHELIN = {
-  '3 Stars': ['★★★', 'three stars'],
-  '2 Stars': ['★★', 'two stars'],
-  '1 Star': ['★', 'one star'],
-  'Bib Gourmand': ['Bib Gourmand', 'Bib Gourmand, good food at a moderate price'],
-  'Selected Restaurants': ['Selected', 'Selected, recommended without a star'],
-};
-
-function michelinLink({ name, url, award, green, asOf }) {
-  const [label, meaning] = MICHELIN[award];
-  const a = link(url);
-  a.className = label.startsWith('★') ? 'tblg-michelin tblg-star' : 'tblg-michelin';
-  a.textContent = `Michelin ${label}`;
-  a.title = `${name} in the Michelin Guide: ${meaning}${green ? ', plus a Green Star for sustainability' : ''}. As of ${asOf}.`;
-  a.ariaLabel = a.title;
-  return a;
 }
 
 function badge(key, name, r) {

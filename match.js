@@ -87,6 +87,28 @@ export function sameStreet(text, address) {
   return tabelog.length > 0 && tabelog.every(n => google.includes(n));
 }
 
+const floors = s => s.normalize('NFKC').replace(/地下/g, 'B').match(/B?\d+(?=F|階)/g) ?? [];
+
+// Whether the text has the street number of a Michelin address ("6F, 8-3-1 Ginza, Chuo-ku, Tokyo, 104-0061") and
+// doesn't name another floor: unrelated restaurants often share a building.
+function sameAddress(text, address) {
+  const street = address.replace(/, \d{3}-\d{4}$/, '').match(/\d+(-\d+)+|\d+(?=,? [A-Z])/)?.[0] ?? '';
+  const [a, b] = [floors(text), floors(address)];
+  return sameStreet(text, street) && (!a.length || !b.length || a.some(f => b.includes(f)));
+}
+
+// What a restaurant's own page says about it, or null.
+export function parsePlace(html, url) {
+  for (const [, json] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    let d;
+    try { d = JSON.parse(json); } catch { continue; }
+    if (d['@type'] !== 'Restaurant' || !d.geo) continue;
+    return { id: url.match(/\/(\d+)\/?(?:$|[?#])/)?.[1], url, name: d.name, lat: +d.geo.latitude, lng: +d.geo.longitude,
+      phone: d.telephone ?? '', area: `${d.servesCuisine ?? ''} ${d.address?.addressLocality ?? ''}`.trim(), address: parseAddress(html) };
+  }
+  return null;
+}
+
 // Lowercase latin words, with long-vowel spellings folded together (Ōmura = Oomura = Ohmura),
 // and L with R, which Japanese doesn't tell apart (Honolu = Honoru).
 const words = s => (s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[a-z0-9]+/g) ?? [])
@@ -129,6 +151,7 @@ function telling(name, text, results) {
 
 const MIN_SIMILARITY = 0.4;
 export const SURE = 0.6;             // below this similarity, the street number has to agree too
+const SAME_NAME = 0.8;               // for Michelin, where a wrong star is worse than a missing one
 
 // The result whose name fits best, or null.
 export function bestMatch(name, text, results) {
@@ -152,10 +175,15 @@ export function findMichelin(names, lat, lng, text, guide) {
   const near = guide.filter(r => Math.abs(r.lat - lat) < 0.001 && Math.abs(r.lng - lng) < 0.001); // about 100 m
   for (const name of names) {
     const best = bestMatch(name, text, near);
-    const street = best?.area.split(' / ')[1].match(/\d+(-\d+)+|\d+(?= [A-Z])/)?.[0] ?? ''; // skips floors: "6F, 8-3-1 Ginza"
-    if (best && (best.similarity >= SURE || sameStreet(text, street))) return best;
+    if (best && (best.similarity >= SAME_NAME || sameAddress(text, best.area.split(' / ').pop()))) return best;
   }
   return null;
+}
+
+// Tabelog's lists don't say where a restaurant is, so this only tells whether its name makes it worth opening its page.
+export function maybeMichelin(name, area, url, guide) {
+  const prefecture = new URL(url).pathname.split('/').find(p => p.length > 2); // after the language: /en/tokyo/...
+  return guide.some(r => r.url.includes(`/${prefecture}-region/`) && bestMatch(name, area, [r]));
 }
 
 // Tabelog matches search words literally, so search for the single most telling one.

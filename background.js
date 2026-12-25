@@ -1,4 +1,4 @@
-import { SURE, bestMatch, boxUrl, findMichelin, hasLatin, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
+import { SURE, bestMatch, boxUrl, findMichelin, hasLatin, inJapan, isFood, maybeMichelin, parseAddress, parsePlace, parseSearch, sameStreet, searchWord, tier } from './match.js';
 import guide, { asOf } from './michelin-data.js';
 import { fetchPlace, findPlaceId, isSamePlace } from './google.js';
 
@@ -7,7 +7,7 @@ const CACHE_MS = 7 * 24 * 3600e3;
 const SAVED = 3;                      // raise when matching or the saved fields change, so everything is looked up again
 const PAUSE_MS = 10 * 60e3;           // back off after a bot check or rate limit
 
-class Blocked extends Error {}
+class Blocked extends Error { message = 'Tabelog is limiting lookups, so they are paused for up to 10 minutes'; }
 
 // Requests may overlap, but start GAP_MS apart. In-memory is fine: a worker that died has been idle for longer than that.
 let nextStart = 0;
@@ -90,7 +90,39 @@ async function answer(msg, inGuide, reply) {
   }
 }
 
-// --- Google ratings on Tabelog pages, with the user's own key ---
+// --- On Tabelog pages ---
+
+// A listed restaurant's location and address, from its own page.
+async function details(url) {
+  const key = `place:${url}`;
+  const hit = (await chrome.storage.local.get(key))[key];
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.result;
+  const result = parsePlace(await fetchPage(url), url);
+  await chrome.storage.local.set({ [key]: { at: Date.now(), result } });
+  return result;
+}
+
+const michelinFor = place => place && michelin({ ...place, names: [place.name], text: `${place.area} ${place.address}` });
+
+const tabelog = {
+  async settings() {
+    const { googleKey, googleAuto } = await chrome.storage.local.get(['googleKey', 'googleAuto']);
+    return { hasKey: !!googleKey, auto: !!googleAuto };
+  },
+  async page({ html, url }) {
+    const place = parsePlace(html, url);
+    return { place, michelin: michelinFor(place) };
+  },
+  async michelin({ name, area, url }) {
+    return maybeMichelin(name, area, url, guide) ? michelinFor(await details(url)) : null;
+  },
+  async rate({ place, url }) {
+    place ??= await details(url);
+    return place ? rate(place) : { status: 'none' };
+  },
+};
+
+// Google ratings use the user's own key.
 
 chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }); // keeps the key away from scripts on web pages
 
@@ -131,9 +163,8 @@ async function rate(place) {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg.google) {
-    if (msg.google === 'rate') rate(msg.place).then(reply);
-    else chrome.storage.local.get('googleKey').then(({ googleKey }) => reply(!!googleKey));
+  if (msg.tabelog) {
+    tabelog[msg.tabelog](msg).then(reply, e => reply({ status: 'error', message: e.message }));
     return true;
   }
   const food = isFood(msg.text);

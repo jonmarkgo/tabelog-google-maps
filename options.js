@@ -3,9 +3,10 @@ import { findPlaceId } from './google.js';
 const $ = id => document.getElementById(id);
 
 async function show() {
-  const { googleKey, googleUse } = await chrome.storage.local.get(['googleKey', 'googleUse']);
+  const { googleKey, googleUse, googleAuto } = await chrome.storage.local.get(['googleKey', 'googleUse', 'googleAuto']);
   $('key').placeholder = googleKey ? 'A key is saved. Paste a new one to replace it.' : 'Paste your key';
   $('remove').hidden = !googleKey;
+  $('auto').checked = !!googleAuto;
   $('used').textContent = googleUse ? `Used in ${googleUse.month}: ${googleUse.used} of 1,000 free lookups in this browser.` : '';
 }
 
@@ -23,6 +24,8 @@ $('form').addEventListener('submit', async e => {
   }
   show();
 });
+
+$('auto').addEventListener('change', () => chrome.storage.local.set({ googleAuto: $('auto').checked }));
 
 $('remove').addEventListener('click', async () => {
   await chrome.storage.local.remove('googleKey');
