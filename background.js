@@ -1,5 +1,6 @@
 import { SURE, bestMatch, boxUrl, findMichelin, hasLatin, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
 import guide, { asOf } from './michelin-data.js';
+import { fetchPlace, findPlaceId, isSamePlace } from './google.js';
 
 const GAP_MS = 300;                   // between the starts of Tabelog requests
 const CACHE_MS = 7 * 24 * 3600e3;
@@ -89,7 +90,52 @@ async function answer(msg, inGuide, reply) {
   }
 }
 
+// --- Google ratings on Tabelog pages, with the user's own key ---
+
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }); // keeps the key away from scripts on web pages
+
+const FREE = 1000; // Google's free ratings per month. options.js shows it too.
+let counting = Promise.resolve();
+
+// Counts before each billed lookup, one at a time so none is missed. Google's billing months run on Pacific time.
+// ponytail: only knows about this browser; the daily limit set in Google Cloud is the real guarantee.
+function spendLookup() {
+  return counting = counting.catch(() => {}).then(async () => {
+    const month = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }).slice(0, 7);
+    const { googleUse } = await chrome.storage.local.get('googleUse');
+    const used = googleUse?.month === month ? googleUse.used : 0;
+    if (used >= FREE) return false;
+    await chrome.storage.local.set({ googleUse: { month, used: used + 1 } });
+    return true;
+  });
+}
+
+// Google allows saving its place IDs but not its ratings, so every rating shown is a fresh lookup.
+async function rate(place) {
+  const saved = `gplace:${place.id}`;
+  const { googleKey, [saved]: known } = await chrome.storage.local.get(['googleKey', saved]);
+  if (!googleKey) return { status: 'nokey' };
+  if (known === false) return { status: 'none' }; // checked before, and it was somewhere else
+  try {
+    const id = known ?? await findPlaceId(place, googleKey);
+    if (!id) return { status: 'none' };
+    if (!await spendLookup()) return { status: 'limit' };
+    const google = await fetchPlace(id, googleKey);
+    const same = isSamePlace(place, google);
+    await chrome.storage.local.set({ [saved]: same && id });
+    return same ? { status: 'found', ...google } : { status: 'none' };
+  } catch (e) {
+    if (e.status === 404) await chrome.storage.local.remove(saved); // Google retires IDs now and then
+    return { status: e.status === 429 ? 'limit' : 'error', message: e.message };
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg.google) {
+    if (msg.google === 'rate') rate(msg.place).then(reply);
+    else chrome.storage.local.get('googleKey').then(({ googleKey }) => reply(!!googleKey));
+    return true;
+  }
   const food = isFood(msg.text);
   msg.text = msg.text.split(/["“「]/)[0]; // quoted reviews may mention the name
   const inGuide = michelin(msg);

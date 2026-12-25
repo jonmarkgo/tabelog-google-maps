@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-> Last updated: 2026-12-24, for version 0.8.0. Copy each block into the matching dashboard field.
+> Last updated: 2026-12-24, for version 0.9.0. Copy each block into the matching dashboard field.
 > The zip and screenshots are in `dist/` (not in git).
 
 ## Store listing
@@ -22,12 +22,15 @@ FEATURES
 • Tabelog awards are shown next to the score, such as Gold, Silver, Bronze and "Tabelog 100"
 • A calendar icon shows which restaurants you can book online on Tabelog
 • Michelin stars, Bib Gourmand and Selected restaurants are marked in Tokyo, Kyoto, Osaka and Nara, with a link to the Michelin Guide
-• No sign-in, no setup, no ads
+• On Tabelog, every restaurant gets a Google Maps link
+• Optional: see Google's rating on Tabelog too, by adding your own Google Maps Platform key
+• No sign-in, no ads, and no setup for Tabelog scores
 
 HOW TO USE
 1. Open Google Maps and search for restaurants anywhere in Japan
 2. Scores appear under the Google rating
 3. Click a score to open the restaurant on Tabelog
+4. On Tabelog, click "Google Maps" to go the other way
 
 GOOD TO KNOW
 • Tabelog scores run lower than Google's. 3.5 and up is very good.
@@ -35,7 +38,7 @@ GOOD TO KNOW
 • If there is no confident match, you get a "Search Tabelog" link instead of a guess.
 
 PRIVACY
-To find a score, the extension sends the restaurant's map coordinates, and sometimes part of its name, to tabelog.com, without your Tabelog cookies. Results are saved only in your browser. Nothing is sent to the developer or to Michelin.
+To find a score, the extension sends the restaurant's map coordinates, and sometimes part of its name, to tabelog.com, without your Tabelog cookies. Results are saved only in your browser. Nothing is sent to the developer or to Michelin. If you choose to add your own Google key, the restaurants you open on Tabelog are sent to Google to get their ratings.
 
 SUPPORT
 https://github.com/jonmarkgo/tabelog-google-maps/issues
@@ -54,22 +57,22 @@ The Tabelog name and ratings belong to Tabelog. The Michelin name and awards bel
 
 **Single purpose**
 ```
-Shows how restaurants in Japan are rated elsewhere (Tabelog score, review count and link, and Michelin Guide award) next to their Google rating on Google Maps.
+Lets you compare ratings for restaurants in Japan: Tabelog scores and Michelin Guide awards on Google Maps, and Google Maps links and ratings on Tabelog.
 ```
 
 **`storage` justification**
 ```
-Saves the Tabelog results already looked up for 7 days on the user's device, so the same restaurant isn't looked up again each time it appears.
+Saves the Tabelog results already looked up for 7 days on the user's device, so the same restaurant isn't looked up again each time it appears. If the user adds their own Google key, it also saves the key, a monthly count of lookups and Google's place IDs.
 ```
 
 **Host permission justification** (tabelog.com, and running on Google Maps pages)
 ```
-tabelog.com: the extension looks up each restaurant's score, review count and page link on Tabelog. Google Maps pages (google.com/maps and google.co.jp/maps): the extension reads the names and coordinates of the restaurants shown, and displays the Tabelog score and any Michelin Guide award under each Google rating. It runs on no other sites.
+tabelog.com: the extension looks up each restaurant's score, review count and page link on Tabelog. On Tabelog's own pages, it reads the restaurant's name, address, phone number and coordinates, and adds a Google Maps link, plus Google's rating if the user has added their own Google key. Google Maps pages (google.com/maps and google.co.jp/maps): the extension reads the names and coordinates of the restaurants shown, and displays the Tabelog score and any Michelin Guide award under each Google rating. It runs on no other sites.
 ```
 
 - **Remote code:** No
-- **Data collected:** tick **Website content** only. Restaurant names and coordinates from Google Maps pages are
-  sent to tabelog.com to find scores.
+- **Data collected:** tick **Website content** (restaurant names and coordinates are sent to tabelog.com, and to Google if
+  the user adds a key) and **Authentication information** (the optional Google key, saved on the device and sent only to Google).
 - **Certifications:** all three are true (not sold, not used for unrelated purposes, not used for lending).
 - **Privacy policy:** https://github.com/jonmarkgo/tabelog-google-maps/blob/main/PRIVACY.md
 
@@ -77,6 +80,7 @@ tabelog.com: the extension looks up each restaurant's score, review count and pa
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
+| 0.9.0 | 2026-12-24 | Google Maps links on Tabelog, and Google ratings with the user's own key; options page; no new permissions | Not uploaded |
 | 0.8.0 | 2026-12-24 | Calendar icon for restaurants with online booking on Tabelog | Not uploaded |
 | 0.7.0 | 2026-12-24 | Michelin Guide awards from a bundled list; no new permissions | Not uploaded |
 | 0.6.0 | 2026-12-24 | Award badges, lookups without cookies, street number check for loose name matches | Not uploaded |

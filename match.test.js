@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fetchPlace, findPlaceId, isSamePlace } from './google.js';
 import { bestMatch, boxUrl, findMichelin, inJapan, isFood, parseAddress, parseSearch, sameStreet, searchWord, tier } from './match.js';
 
 const card = (id, name, score, area) => `
@@ -139,4 +140,33 @@ test('tier: 3.5+ only, stronger with more reviews', () => {
   assert.equal(tier(3.5, 100), 2);
   assert.equal(tier(4.2, 999), 2);
   assert.equal(tier(3.5, 1000), 3);
+});
+
+test('isSamePlace: phone, name, or street number for names that cannot be compared', () => {
+  const tabelog = { name: 'Restaurant Ryuzu', phone: '+81-3-5770-4236', area: 'French', url: 'https://tabelog.com/en/tokyo/A1307/A130701/13122126/',
+    address: "東京都港区六本木4-2-35 VORT六本木Dual's B1F" };
+  const google = (name, address, phone = '') => ({ name, address, phone });
+  const here = 'Japan, 〒106-0032 Tokyo, Minato City, Roppongi, 4 Chome−2−35 B1F';
+  assert.ok(isSamePlace(tabelog, google('Ryuzu', here)));
+  assert.ok(isSamePlace(tabelog, google('Something Else', 'Japan', '+81 3-5770-4236')));
+  assert.ok(isSamePlace(tabelog, google('リューズ', here)));
+  assert.ok(!isSamePlace(tabelog, google('リューズ', 'Japan, Roppongi, 4 Chome−5−1')));
+  assert.ok(!isSamePlace(tabelog, google('Le Bourguignon', here)));
+  assert.ok(!isSamePlace({ ...tabelog, phone: '' }, google('Le Bourguignon', here, '')));
+});
+
+test('Google lookups: free search for the ID, then one billed call for the rating', async t => {
+  const calls = [];
+  const replies = [{ places: [{ id: 'abc' }] }, { displayName: { text: 'Ryuzu' }, formattedAddress: 'x', rating: 4.5, userRatingCount: 538, googleMapsUri: 'https://maps.google.com/?cid=1' }, {}];
+  t.mock.method(globalThis, 'fetch', async (url, opt) => { calls.push({ url, ...opt }); return Response.json(replies[calls.length - 1]); });
+  assert.equal(await findPlaceId({ name: 'Ryuzu', lat: 35.66, lng: 139.73 }, 'k'), 'abc');
+  assert.equal(calls[0].headers['X-Goog-FieldMask'], 'places.id'); // any other field would make the search a paid one
+  assert.deepEqual(await fetchPlace('abc', 'k'), { name: 'Ryuzu', address: 'x', phone: '', rating: 4.5, reviews: 538, url: 'https://maps.google.com/?cid=1' });
+  assert.equal(calls[1].url, 'https://places.googleapis.com/v1/places/abc');
+  assert.equal(await findPlaceId({ name: 'Nothing here', lat: 35.66, lng: 139.73 }, 'k'), null);
+});
+
+test('Google lookups: errors carry the status and Google\'s own message', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ error: { message: 'API key not valid.' } }, { status: 400 }));
+  await assert.rejects(findPlaceId({ name: 'x', lat: 1, lng: 1 }, 'bad'), { status: 400, message: 'API key not valid.' });
 });

@@ -2,6 +2,7 @@
 
 Shows the Tabelog score, review count and English link next to Google ratings for restaurants in Japan,
 in the results list and on the restaurant's panel. Restaurants in the Michelin Guide are marked too.
+On Tabelog, it adds a Google Maps link to each restaurant, and Google's rating if you add your own Google key.
 
 > **Unofficial.** This is a free, not-for-profit personal project. It is not affiliated with, endorsed by or sponsored by Google, Tabelog or Michelin.
 
@@ -20,6 +21,14 @@ in the results list and on the restaurant's panel. Restaurants in the Michelin G
 - Places are matched by location first (what Tabelog lists at that spot), then by the closest name. If the names are only a loose fit, the street number has to agree too.
 - "Search Tabelog" opens everything Tabelog lists around that spot. It means no confident match, or that Tabelog is limiting lookups (hover to see which).
 - Scores are saved in Chrome's local storage for 7 days, including when you reload the extension. The whole loaded list is looked up, on-screen restaurants first, at most about 3 requests a second, without your Tabelog cookies.
+
+## Google ratings on Tabelog (optional)
+Without a key, Tabelog pages get Google Maps links and nothing is sent to Google. To see ratings, right-click the extension's icon,
+choose **Options**, and follow the steps there to add your own Google Maps Platform key.
+- Google gives 1,000 free ratings a month. Opening a restaurant's page uses one. In lists, click **Google Maps ★** to use one.
+- The extension stops at 1,000 a month in this browser. The daily limit of 32 in the setup steps is the real safeguard, because Google enforces it.
+- Google doesn't allow saving ratings, so opening the same page again uses another. Only Google's place ID is saved.
+- If the phone number, name or street number doesn't fit, you get a plain Google Maps search link instead of a guess.
 
 ## Test
 `node --test`
